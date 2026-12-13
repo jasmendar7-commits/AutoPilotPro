@@ -73,7 +73,8 @@ fun AutoPilotApp() {
                             try {
                                 if (signup) {
                                     val result = auth.createUserWithEmailAndPassword(email.trim(), password).await()
-                                    val profile = com.google.firebase.auth.userProfileChangeRequest { displayName = fullName.trim() }
+                                    val profile = com.google.firebase.auth.UserProfileChangeRequest.Builder()
+                                        .setDisplayName(fullName.trim()).build()
                                     result.user?.updateProfile(profile)?.await()
                                     result.user?.sendEmailVerification()?.await()
                                     auth.signOut()
