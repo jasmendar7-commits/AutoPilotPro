@@ -3,31 +3,27 @@ package com.autopilotpro.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
+
+private val Blue = Color(0xFF1768B8)
+private val Pale = Color(0xFFEAF3FC)
+private val Page = Color(0xFFF5F8FC)
+private val Ink = Color(0xFF202833)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,148 +34,313 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AutoPilotApp() {
-    var targetUrl by remember { mutableStateOf("https://example.com") }
-    var status by remember { mutableStateOf("Ready to test your website") }
-    var result by remember { mutableStateOf("") }
-    var running by remember { mutableStateOf(false) }
-    var tabCount by remember { mutableStateOf("1") }
-    var timeout by remember { mutableStateOf("15") }
-    val scope = rememberCoroutineScope()
-
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = androidx.compose.ui.graphics.Color(0xFF60A5FA),
-        secondary = androidx.compose.ui.graphics.Color(0xFF34D399)
-    )) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier.size(52.dp).background(
-                            Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF06B6D4))),
-                            CircleShape
-                        ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(30.dp))
-                    }
-                    Column {
-                        Text("AutoPilot Pro", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("Website QA & Monitoring", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+    var page by remember { mutableIntStateOf(0) }
+    var welcome by remember { mutableStateOf(true) }
+    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF16A6A0), background = Page, surface = Color.White, surfaceVariant = Color(0xFFF0F3F7))) {
+        if (welcome) WelcomePage { welcome = false }
+        else Scaffold(
+            containerColor = Page,
+            bottomBar = {
+                NavigationBar(containerColor = Color.White) {
+                    val labels = listOf("Home", "Automations", "VPN", "Profile")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.AutoMode, Icons.Default.Shield, Icons.Default.Person)
+                    labels.forEachIndexed { i, label ->
+                        NavigationBarItem(selected = page == i, onClick = { page = i }, icon = { Icon(icons[i], null) }, label = { Text(label) })
                     }
                 }
-
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().background(
-                            Brush.linearGradient(listOf(Color(0xFF172554), Color(0xFF0E7490), Color(0xFF064E3B)))
-                        ).padding(horizontal = 20.dp, vertical = 22.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("SMART WEBSITE TESTING", style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFFBAE6FD), fontWeight = FontWeight.Bold)
-                            Text("Your website.\nUnder control.", style = MaterialTheme.typography.headlineMedium,
-                                color = Color.White, fontWeight = FontWeight.ExtraBold)
-                            Text("Quick availability checks with AutoPilot Pro",
-                                style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE0F2FE))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF86EFAC), modifier = Modifier.size(16.dp))
-                                Text("Simple · Fast · Reliable", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
+            }
+        ) { pad ->
+            Box(Modifier.fillMaxSize().padding(pad)) {
+                when (page) {
+                    0 -> HomePage { page = 1 }
+                    1 -> AutomationPage()
+                    2 -> VpnPage()
+                    else -> ProfilePage()
                 }
-
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Language, null)
-                            Text("Website target", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        }
-                        OutlinedTextField(
-                            value = targetUrl,
-                            onValueChange = { targetUrl = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Website URL") },
-                            placeholder = { Text("https://yourwebsite.com") }
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = tabCount, onValueChange = { if (it.length <= 1 && (it.isEmpty() || (it.toIntOrNull()?.let { n -> n in 1..3 } == true))) tabCount = it },
-                                modifier = Modifier.weight(1f), singleLine = true, label = { Text("QA tabs (1–3)") }
-                            )
-                            OutlinedTextField(
-                                value = timeout, onValueChange = { if (it.length <= 2 && (it.isEmpty() || (it.toIntOrNull()?.let { n -> n in 5..30 } == true))) timeout = it },
-                                modifier = Modifier.weight(1f), singleLine = true, label = { Text("Timeout (5–30s)") }
-                            )
-                        }
-                        Text("Testing is limited to a single availability request for the URL you provide. Use only websites you own or have permission to test.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(
-                            enabled = !running && targetUrl.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                val input = targetUrl.trim().let { if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it" }
-                                running = true
-                                status = "Checking website…"
-                                result = ""
-                                scope.launch {
-                                    val response = withContext(Dispatchers.IO) {
-                                        try {
-                                            val connection = (URL(input).openConnection() as HttpURLConnection).apply {
-                                                requestMethod = "GET"
-                                                connectTimeout = (timeout.toIntOrNull() ?: 15) * 1000
-                                                readTimeout = (timeout.toIntOrNull() ?: 15) * 1000
-                                                instanceFollowRedirects = true
-                                                setRequestProperty("User-Agent", "AutoPilotPro-QA/1.0")
-                                            }
-                                            try {
-                                                val code = connection.responseCode
-                                                "HTTP $code · ${connection.responseMessage ?: "Response received"}"
-                                            } finally { connection.disconnect() }
-                                        } catch (e: Exception) {
-                                            "Check failed · ${e.localizedMessage ?: "Network error"}"
-                                        }
-                                    }
-                                    result = response
-                                    status = if (response.startsWith("HTTP 2")) "Website is reachable" else "Check completed"
-                                    running = false
-                                }
-                            }
-                        ) {
-                            if (running) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Run website check") }
-                        }
-                        OutlinedButton(
-                            enabled = running,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { running = false; status = "Stopped"; result = "The current request will finish or time out." }
-                        ) {
-                            Icon(Icons.Default.Stop, null); Spacer(Modifier.width(6.dp)); Text("Stop")
-                        }
-                    }
-                }
-
-                Card(shape = RoundedCornerShape(20.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
-                            Text("Test status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        }
-                        Text(status, style = MaterialTheme.typography.bodyLarge)
-                        if (result.isNotBlank()) Text(result, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-
-                Text("More tools — coming next", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Scheduled checks · Screenshot reports · Test history · Browser workflow", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("AutoPilot Pro · Initial dashboard", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun WelcomePage(onContinue: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Page).padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+        Spacer(Modifier.height(10.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            Box(Modifier.size(104.dp).background(Pale, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.SmartToy, null, tint = Blue, modifier = Modifier.size(66.dp))
+            }
+            Text("Welcome to AutoPilot", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Local Browser Automation", color = Color.Gray)
+            listOf("Multi-Tab Engine", "Built-in VPN (Preview)", "Device Settings (Preview)", "Local Database").forEach {
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, null, tint = Blue)
+                    Spacer(Modifier.width(14.dp))
+                    Text(it, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) {
+                Text("Continue", fontWeight = FontWeight.Bold)
+            }
+            Text("Preview mode · Login integration in a future version", color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink)
+        content()
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(1.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable
+private fun HomePage(onNew: () -> Unit) {
+    Page("🤖 AutoPilot") {
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Hi, User", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Ready to automate", color = Color.Gray)
+                }
+                AssistChip(onClick = {}, label = { Text("Idle") }, leadingIcon = { Icon(Icons.Default.Circle, null, tint = Color(0xFF16A36A)) })
+            }
+            Row(Modifier.fillMaxWidth().background(Color(0xFFF1F3F6), RoundedCornerShape(14.dp)).padding(14.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Metric("0", "Active")
+                Metric("0", "Schedules")
+                Metric("50", "Max tabs")
+            }
+            Button(onClick = onNew, modifier = Modifier.fillMaxWidth().height(54.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("New Automation") }
+        }
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Shield, null, tint = Blue)
+                Spacer(Modifier.width(8.dp))
+                Text("Non-Root Mode", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("Preview", color = Blue)
+            }
+            Text("Helper integration will be available in a future version.", color = Color.Gray)
+        }
+        Text("Active tasks", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        EmptyRow("No active tasks")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Schedules", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onNew) { Text("+ Add") }
+        }
+        EmptyRow("No schedules")
+    }
+}
+
+@Composable
+private fun Metric(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = Blue, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        Text(label, color = Color.Gray, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun EmptyRow(label: String) {
+    Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.HourglassEmpty, null, tint = Color.Gray)
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = Color.Gray)
+    }
+}
+
+@Composable
+private fun AutomationPage() {
+    var urls by remember { mutableStateOf("") }
+    var mode by remember { mutableStateOf("Scroll + Refresh") }
+    var tabs by remember { mutableFloatStateOf(20f) }
+    var refresh by remember { mutableStateOf("30") }
+    var scroll by remember { mutableStateOf("10") }
+    var environment by remember { mutableStateOf("Mobile") }
+    var script by remember { mutableStateOf("") }
+    var showAdvanced by remember { mutableStateOf(true) }
+    val modes = listOf("Scroll + Refresh", "Deep Reader", "Tab Switch", "Smart Browse", "Workflow", "Custom JS", "Script Editor", "Smart Browser", "Deep Research", "Link Click")
+    Page("New Automation") {
+        Panel {
+            OutlinedTextField(value = urls, onValueChange = { urls = it }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("Enter URLs (comma-separated)") }, shape = RoundedCornerShape(14.dp), trailingIcon = { Icon(Icons.Default.Link, null) })
+            Text("Automation Mode", fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                modes.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { name ->
+                            FilterChip(selected = mode == name, onClick = { mode = name }, label = { Text(name) }, modifier = Modifier.weight(1f))
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            Text(modeDescription(mode), color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Number of Tabs", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text(tabs.toInt().toString(), color = Blue, fontWeight = FontWeight.Bold)
+            }
+            Slider(value = tabs, onValueChange = { tabs = it }, valueRange = 1f..50f, steps = 48)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Refresh Interval", fontWeight = FontWeight.Medium)
+                    Pick(refresh, listOf("10", "15", "20", "30", "45", "60", "90", "120")) { refresh = it }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Scroll Interval", fontWeight = FontWeight.Medium)
+                    Pick(scroll, listOf("5", "10", "15", "20", "30", "45", "60")) { scroll = it }
+                }
+            }
+            Text("Browser Environment", fontWeight = FontWeight.Bold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Mobile", "Desktop", "Mixed Auto").forEach { FilterChip(selected = environment == it, onClick = { environment = it }, label = { Text(it) }) }
+            }
+            Text("Automation Options", fontWeight = FontWeight.Bold)
+            PreviewSwitch("Smart Auto-Click", "Preview only · no clicks executed")
+            PreviewSwitch("Human Timing", "Preview only · no automated actions")
+            PreviewSwitch("Low-Memory Pause", "Preview only")
+            PreviewSwitch("Device Spoofing", "Unavailable in Version 1")
+            PreviewSwitch("VPN Tunnel", "Unavailable in Version 1")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Advanced Settings", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showAdvanced = !showAdvanced }) { Icon(if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
+            }
+            if (showAdvanced) {
+                Text("Script Editor", fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(value = script, onValueChange = { script = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("Custom JavaScript preview") })
+                Text("Workflow Builder", fontWeight = FontWeight.SemiBold)
+                listOf("Full Auto Agent", "Auto-Click Flow", "Deep Read Flow", "Search & Explore", "Monitor & Extract").forEach { Text("• $it", color = Color.DarkGray) }
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Text("Add Workflow Step · Next version") }
+            }
+            Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Start Automation · Next version")
+            }
+            Text("Version 1 is a visual preview. Browser automation, link actions, scripts, VPN and background tasks are not active.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun modeDescription(mode: String): String = when (mode) {
+    "Scroll + Refresh" -> "Scroll and refresh controls for authorized website QA."
+    "Deep Reader" -> "Read through long pages and inspect page content."
+    "Tab Switch" -> "Switch between configured browser tabs."
+    "Smart Browse" -> "Explore pages and links on websites you are allowed to test."
+    "Workflow" -> "Build multi-step browser QA workflows."
+    "Custom JS", "Script Editor" -> "Write custom scripts for your own test environment."
+    "Smart Browser" -> "Browser controls and session options."
+    "Deep Research" -> "Research pages and collect structured notes."
+    else -> "Open and inspect selected links during authorized testing."
+}
+
+@Composable
+private fun PreviewSwitch(title: String, note: String) {
+    var checked by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Text(note, color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+        }
+        Switch(checked = checked, onCheckedChange = { checked = it }, enabled = false)
+    }
+}
+
+@Composable
+private fun Pick(value: String, choices: List<String>, onPick: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("${value}s", modifier = Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { DropdownMenuItem(text = { Text("${it}s") }, onClick = { onPick(it); expanded = false }) }
+        }
+    }
+}
+
+@Composable
+private fun VpnPage() {
+    Page("VPN Protection") {
+        Panel {
+            Text("VPN Preview", color = Blue, fontWeight = FontWeight.Bold)
+            Text("VPN connection is not active in Version 1. Server entries below are visual placeholders.", color = Color.Gray)
+            Text("Max Latency", fontWeight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("2.0s", "3.5s", "5.0s").forEach { FilterChip(selected = it == "3.5s", onClick = {}, label = { Text(it) }) } }
+            Text("Rotate IP", fontWeight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Off", "5m", "15m").forEach { FilterChip(selected = it == "Off", onClick = {}, label = { Text(it) }) } }
+        }
+        Text("VPN Server List", fontWeight = FontWeight.Bold)
+        listOf("🇫🇷  France · Paris", "🇳🇱  Netherlands · Amsterdam", "🇯🇵  Japan", "🇮🇳  India", "🇵🇱  Poland", "🇰🇷  South Korea", "🇧🇬  Bulgaria").forEach { server ->
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(server, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text("Preview", color = Blue, style = MaterialTheme.typography.labelMedium)
+                }
+                Text("Server connection unavailable · sample entry", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfilePage() {
+    var theme by remember { mutableStateOf("Auto") }
+    Page("Profile") {
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(64.dp).background(Pale, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Blue, modifier = Modifier.size(38.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column { Text("Guest User", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("Login in a future version", color = Color.Gray) }
+            }
+        }
+        Panel {
+            Text("Preferences", color = Blue, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Auto", "Light", "Dark").forEach { FilterChip(selected = theme == it, onClick = { theme = it }, label = { Text(it) }) } }
+            Text("Default Tabs · 50 max", fontWeight = FontWeight.Medium)
+            var tabs by remember { mutableFloatStateOf(20f) }
+            Text(tabs.toInt().toString(), color = Blue, fontWeight = FontWeight.Bold)
+            Slider(value = tabs, onValueChange = { tabs = it }, valueRange = 1f..50f, steps = 48)
+            Text("Refresh Interval · 30s")
+            Text("Scroll Interval · 10s")
+        }
+        Panel {
+            Text("System & Background", color = Blue, fontWeight = FontWeight.Bold)
+            listOf("Keep Alive", "Auto-Resume", "Root Access", "Shizuku (Non-Root)", "Notifications", "VPN Permission", "Battery Optimization", "Autostart & App Info").forEach { SettingInfo(it, "Preview · integration in a future version") }
+        }
+        Panel {
+            Text("Storage & Backup", color = Blue, fontWeight = FontWeight.Bold)
+            SettingInfo("Database", "Local preview")
+            SettingInfo("Web Cache", "0.0 MB")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Upload, null); Text("Export") }
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Delete, null); Text("Clear Cache") }
+            }
+            Text("Backup controls will be enabled in a future version.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+        }
+        Panel {
+            Text("About AutoPilot Pro", fontWeight = FontWeight.Bold)
+            SettingInfo("Version", "1.0 Preview")
+            SettingInfo("Help & Support", "Coming soon")
+            SettingInfo("Privacy", "Coming soon")
+        }
+    }
+}
+
+@Composable
+private fun SettingInfo(title: String, detail: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.Medium); Text(detail, color = Color.Gray, style = MaterialTheme.typography.bodySmall) }
+        Icon(Icons.Default.ChevronRight, null, tint = Color.Gray)
     }
 }
