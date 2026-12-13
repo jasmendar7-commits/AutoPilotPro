@@ -4,6 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,10 +56,42 @@ fun AutoPilotApp() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(38.dp))
+                    Box(
+                        modifier = Modifier.size(52.dp).background(
+                            Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF06B6D4))),
+                            CircleShape
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                    }
                     Column {
                         Text("AutoPilot Pro", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text("Website QA & Monitoring", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().background(
+                            Brush.linearGradient(listOf(Color(0xFF172554), Color(0xFF0E7490), Color(0xFF064E3B)))
+                        ).padding(horizontal = 20.dp, vertical = 22.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("SMART WEBSITE TESTING", style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFBAE6FD), fontWeight = FontWeight.Bold)
+                            Text("Your website.\nUnder control.", style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White, fontWeight = FontWeight.ExtraBold)
+                            Text("Quick availability checks with AutoPilot Pro",
+                                style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE0F2FE))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF86EFAC), modifier = Modifier.size(16.dp))
+                                Text("Simple · Fast · Reliable", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
                 }
 
