@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -161,6 +163,7 @@ private fun EmptyRow(label: String) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun AutomationPage() {
     var urls by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf("Scroll + Refresh") }
@@ -174,18 +177,38 @@ private fun AutomationPage() {
     Page("New Automation") {
         Panel {
             OutlinedTextField(value = urls, onValueChange = { urls = it }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("Enter URLs (comma-separated)") }, shape = RoundedCornerShape(14.dp), trailingIcon = { Icon(Icons.Default.Link, null) })
-            Text("Automation Mode", fontWeight = FontWeight.Bold)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                modes.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { name ->
-                            FilterChip(selected = mode == name, onClick = { mode = name }, label = { Text(name) }, modifier = Modifier.weight(1f))
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+            Text("Choose Automation Mode", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = Ink)
+            Text("Select what you want the browser to do.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                modes.forEach { name ->
+                    FilterChip(
+                        selected = mode == name,
+                        onClick = { mode = name },
+                        label = { Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+                        modifier = Modifier.height(36.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Pale.copy(alpha = 0.65f)),
+                elevation = CardDefaults.cardElevation(0.dp)
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.TipsAndUpdates, null, tint = Blue, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(mode, color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                        Text(modeDescription(mode), color = Color.DarkGray, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-            Text(modeDescription(mode), color = Color.Gray, style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Number of Tabs", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
