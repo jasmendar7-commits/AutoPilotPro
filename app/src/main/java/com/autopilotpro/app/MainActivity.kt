@@ -75,11 +75,11 @@ fun AutoPilotApp() {
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
-                                value = tabCount, onValueChange = { if (it.length <= 1 && (it.isEmpty() || it.toIntOrNull() in 1..3)) tabCount = it },
+                                value = tabCount, onValueChange = { if (it.length <= 1 && (it.isEmpty() || (it.toIntOrNull()?.let { n -> n in 1..3 } == true))) tabCount = it },
                                 modifier = Modifier.weight(1f), singleLine = true, label = { Text("QA tabs (1–3)") }
                             )
                             OutlinedTextField(
-                                value = timeout, onValueChange = { if (it.length <= 2 && (it.isEmpty() || it.toIntOrNull() in 5..30)) timeout = it },
+                                value = timeout, onValueChange = { if (it.length <= 2 && (it.isEmpty() || (it.toIntOrNull()?.let { n -> n in 5..30 } == true))) timeout = it },
                                 modifier = Modifier.weight(1f), singleLine = true, label = { Text("Timeout (5–30s)") }
                             )
                         }
