@@ -1,6 +1,9 @@
 package com.autopilotpro.app
 
 import android.os.Bundle
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -44,8 +47,8 @@ fun AutoPilotApp() {
             containerColor = Page,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    val labels = listOf("Home", "Automations", "VPN", "Profile")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.AutoMode, Icons.Default.Shield, Icons.Default.Person)
+                    val labels = listOf("Home", "Automations", "VPN", "Testing Lab", "Profile")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.AutoMode, Icons.Default.Shield, Icons.Default.Science, Icons.Default.Person)
                     labels.forEachIndexed { i, label ->
                         NavigationBarItem(selected = page == i, onClick = { page = i }, icon = { Icon(icons[i], null) }, label = { Text(label) })
                     }
@@ -57,6 +60,7 @@ fun AutoPilotApp() {
                     0 -> HomePage { page = 1 }
                     1 -> AutomationPage()
                     2 -> VpnPage()
+                    3 -> TestingLabPage()
                     else -> ProfilePage()
                 }
             }
@@ -73,8 +77,8 @@ private fun WelcomePage(onContinue: () -> Unit) {
                 Icon(Icons.Default.SmartToy, null, tint = Blue, modifier = Modifier.size(66.dp))
             }
             Text("Welcome to AutoPilot", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
-            Text("Local Browser Automation", color = Color.Gray)
-            listOf("Multi-Tab Engine", "Built-in VPN (Preview)", "Device Settings (Preview)", "Local Database").forEach {
+            Text("Local Browser & QA Tools", color = Color.Gray)
+            listOf("Local browser tools", "Testing Lab sandbox", "Private on-device settings", "No account required").forEach {
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CheckCircle, null, tint = Blue)
                     Spacer(Modifier.width(14.dp))
@@ -86,7 +90,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
             Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) {
                 Text("Continue", fontWeight = FontWeight.Bold)
             }
-            Text("Preview mode · Login integration in a future version", color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+            Text("No login · No registration · Data stays on this device", color = Color.Gray, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -132,7 +136,7 @@ private fun HomePage(onNew: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 Text("Preview", color = Blue)
             }
-            Text("Helper integration will be available in a future version.", color = Color.Gray)
+            Text("Use the Testing Lab to run local QA sessions and inspect sandbox events.", color = Color.Gray)
         }
         Text("Active tasks", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         EmptyRow("No active tasks")
@@ -316,6 +320,110 @@ private fun VpnPage() {
     }
 }
 
+
+@Composable
+private fun TestingLabPage() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("autopilot_lab", Context.MODE_PRIVATE) }
+    var sessions by remember { mutableIntStateOf(prefs.getInt("sessions", 0)) }
+    var dummyClicks by remember { mutableIntStateOf(prefs.getInt("dummy_clicks", 0)) }
+    var flagged by remember { mutableIntStateOf(prefs.getInt("flagged", 0)) }
+    var profile by remember { mutableStateOf(prefs.getString("profile", "Android Phone") ?: "Android Phone") }
+    var events by remember { mutableStateOf(prefs.getString("events", "Lab ready · local sandbox only") ?: "") }
+    var report by remember { mutableStateOf("") }
+    fun log(message: String) {
+        val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+        events = "[$stamp] $message\n$events".take(5000)
+        prefs.edit().putString("events", events).apply()
+    }
+    Page("Testing Lab") {
+        Panel {
+            Text("Local Device Profile", fontWeight = FontWeight.Bold, color = Blue)
+            Text("These profiles affect this test lab only. They do not impersonate devices on external services.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(profile, modifier = Modifier.weight(1f)); Icon(Icons.Default.ArrowDropDown, null)
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    listOf("Android Phone", "Android Tablet", "Small Screen", "Desktop Preview").forEach { item ->
+                        DropdownMenuItem(text = { Text(item) }, onClick = {
+                            profile = item; prefs.edit().putString("profile", item).apply()
+                            log("Device profile selected: $item"); expanded = false
+                        })
+                    }
+                }
+            }
+            Button(onClick = {
+                sessions++
+                prefs.edit().putInt("sessions", sessions).apply()
+                log("Local test session #$sessions started using $profile")
+            }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Run Test Session")
+            }
+        }
+        Panel {
+            Text("Dummy Ad Sandbox", fontWeight = FontWeight.Bold, color = Blue)
+            Text("Records a fake event inside this app only. It never opens or clicks real ads.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = {
+                dummyClicks++
+                prefs.edit().putInt("dummy_clicks", dummyClicks).apply()
+                log("Sandbox dummy ad event recorded · event #$dummyClicks")
+            }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.TouchApp, null); Spacer(Modifier.width(8.dp)); Text("Record Dummy Ad Event")
+            }
+        }
+        Panel {
+            Text("Fraud Pattern Check", fontWeight = FontWeight.Bold, color = Blue)
+            Text("Checks sandbox event ratios for unusually high dummy-event activity. This is a test detector, not a platform bypass.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = {
+                val suspicious = dummyClicks > maxOf(3, sessions * 2)
+                if (suspicious) {
+                    flagged++
+                    prefs.edit().putInt("flagged", flagged).apply()
+                    log("Fraud check: FLAGGED · dummy events exceed expected test ratio")
+                    report = "Flagged: unusually high sandbox event ratio."
+                } else {
+                    log("Fraud check: PASS · no unusual sandbox ratio detected")
+                    report = "Passed: no unusual sandbox ratio detected."
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Security, null); Spacer(Modifier.width(8.dp)); Text("Run Fraud Check") }
+            if (report.isNotBlank()) Text(report, color = if (report.startsWith("Flagged")) Color(0xFFB45309) else Color(0xFF16834A), fontWeight = FontWeight.SemiBold)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabMetric("Sessions", sessions.toString(), Modifier.weight(1f))
+            LabMetric("Dummy events", dummyClicks.toString(), Modifier.weight(1f))
+            LabMetric("Flagged", flagged.toString(), Modifier.weight(1f))
+        }
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Activity Log", fontWeight = FontWeight.Bold, color = Blue, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    val summary = "AutoPilot Pro Testing Lab Report\nProfile: $profile\nSessions: $sessions\nDummy events: $dummyClicks\nFlagged: $flagged\n\n$events"
+                    report = summary
+                    log("Report generated")
+                }) { Text("Generate report") }
+            }
+            Text(events.ifBlank { "No events yet." }, style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
+            OutlinedButton(onClick = {
+                sessions = 0; dummyClicks = 0; flagged = 0; events = "Lab reset · local sandbox only"; report = ""
+                prefs.edit().clear().apply()
+                log("Lab counters reset")
+            }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text("Reset Lab") }
+        }
+    }
+}
+
+@Composable
+private fun LabMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, color = Blue, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Text(label, color = Color.Gray, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 @Composable
 private fun ProfilePage() {
     var theme by remember { mutableStateOf("Auto") }
@@ -324,7 +432,7 @@ private fun ProfilePage() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(64.dp).background(Pale, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Default.Person, null, tint = Blue, modifier = Modifier.size(38.dp)) }
                 Spacer(Modifier.width(12.dp))
-                Column { Text("Guest User", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("Login in a future version", color = Color.Gray) }
+                Column { Text("Local User", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("No account · Stored on this device", color = Color.Gray) }
             }
         }
         Panel {
