@@ -2,6 +2,18 @@ package com.autopilotpro.app
 
 import android.os.Bundle
 import android.content.Context
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.graphics.Bitmap
+import android.view.ViewGroup
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.ComponentActivity
@@ -166,96 +178,145 @@ private fun EmptyRow(label: String) {
     }
 }
 
+private data class BrowserTab(val id: Int, val title: String, val url: String)
+
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 private fun AutomationPage() {
-    var urls by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf("Scroll + Refresh") }
-    var tabs by remember { mutableFloatStateOf(20f) }
-    var refresh by remember { mutableStateOf("30") }
-    var scroll by remember { mutableStateOf("10") }
-    var environment by remember { mutableStateOf("Mobile") }
-    var script by remember { mutableStateOf("") }
-    var showAdvanced by remember { mutableStateOf(true) }
-    val modes = listOf("Scroll + Refresh", "Deep Reader", "Tab Switch", "Smart Browse", "Workflow", "Custom JS", "Script Editor", "Smart Browser", "Deep Research", "Link Click")
-    Page("New Automation") {
-        Panel {
-            OutlinedTextField(value = urls, onValueChange = { urls = it }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("Enter URLs (comma-separated)") }, shape = RoundedCornerShape(14.dp), trailingIcon = { Icon(Icons.Default.Link, null) })
-            Text("Choose Automation Mode", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = Ink)
-            Text("Select what you want the browser to do.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                modes.forEach { name ->
-                    FilterChip(
-                        selected = mode == name,
-                        onClick = { mode = name },
-                        label = { Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
-                        modifier = Modifier.height(36.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                }
-            }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Pale.copy(alpha = 0.65f)),
-                elevation = CardDefaults.cardElevation(0.dp)
-            ) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.TipsAndUpdates, null, tint = Blue, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(mode, color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
-                        Text(modeDescription(mode), color = Color.DarkGray, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Number of Tabs", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                Text(tabs.toInt().toString(), color = Blue, fontWeight = FontWeight.Bold)
-            }
-            Slider(value = tabs, onValueChange = { tabs = it }, valueRange = 1f..50f, steps = 48)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Refresh Interval", fontWeight = FontWeight.Medium)
-                    Pick(refresh, listOf("10", "15", "20", "30", "45", "60", "90", "120")) { refresh = it }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Scroll Interval", fontWeight = FontWeight.Medium)
-                    Pick(scroll, listOf("5", "10", "15", "20", "30", "45", "60")) { scroll = it }
-                }
-            }
-            Text("Browser Environment", fontWeight = FontWeight.Bold)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Mobile", "Desktop", "Mixed Auto").forEach { FilterChip(selected = environment == it, onClick = { environment = it }, label = { Text(it) }) }
-            }
-            Text("Automation Options", fontWeight = FontWeight.Bold)
-            PreviewSwitch("Smart Auto-Click", "Preview only · no clicks executed")
-            PreviewSwitch("Human Timing", "Preview only · no automated actions")
-            PreviewSwitch("Low-Memory Pause", "Preview only")
-            PreviewSwitch("Device Spoofing", "Unavailable in Version 1")
-            PreviewSwitch("VPN Tunnel", "Unavailable in Version 1")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Advanced Settings", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { showAdvanced = !showAdvanced }) { Icon(if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
-            }
-            if (showAdvanced) {
-                Text("Script Editor", fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(value = script, onValueChange = { script = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("Custom JavaScript preview") })
-                Text("Workflow Builder", fontWeight = FontWeight.SemiBold)
-                listOf("Full Auto Agent", "Auto-Click Flow", "Deep Read Flow", "Search & Explore", "Monitor & Extract").forEach { Text("• $it", color = Color.DarkGray) }
-                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, null); Text("Add Workflow Step · Next version") }
-            }
-            Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(54.dp)) {
-                Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Start Automation · Next version")
-            }
-            Text("Version 1 is a visual preview. Browser automation, link actions, scripts, VPN and background tasks are not active.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("autopilot_browser", Context.MODE_PRIVATE) }
+    val savedUrl = remember { prefs.getString("last_url", "https://example.com") ?: "https://example.com" }
+    var address by remember { mutableStateOf(savedUrl) }
+    var currentUrl by remember { mutableStateOf(savedUrl) }
+    var currentTitle by remember { mutableStateOf("New Tab") }
+    var refreshSeconds by remember { mutableStateOf(prefs.getString("refresh_seconds", "30") ?: "30") }
+    var scrollSeconds by remember { mutableStateOf(prefs.getString("scroll_seconds", "10") ?: "10") }
+    var autoRefresh by remember { mutableStateOf(false) }
+    var autoScroll by remember { mutableStateOf(false) }
+    var taskRunning by remember { mutableStateOf(false) }
+    var taskPaused by remember { mutableStateOf(false) }
+    var tabCount by remember { mutableIntStateOf(1) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var pageProgress by remember { mutableIntStateOf(0) }
+    var pageError by remember { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    fun normalizedUrl(raw: String): String {
+        val value = raw.trim()
+        if (value.isBlank()) return ""
+        return if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value"
+    }
+    fun load(raw: String) {
+        val target = normalizedUrl(raw)
+        if (target.isNotBlank()) {
+            address = target
+            currentUrl = target
+            pageError = ""
+            prefs.edit().putString("last_url", target).apply()
+            webView?.loadUrl(target)
+            keyboard?.hide()
         }
+    }
+    LaunchedEffect(taskRunning, taskPaused, autoRefresh, refreshSeconds, autoScroll, scrollSeconds, webView) {
+        while (taskRunning && !taskPaused) {
+            val waitMs = when {
+                autoRefresh && autoScroll -> minOf(refreshSeconds.toLongOrNull() ?: 30L, scrollSeconds.toLongOrNull() ?: 10L) * 1000L
+                autoRefresh -> (refreshSeconds.toLongOrNull() ?: 30L) * 1000L
+                autoScroll -> (scrollSeconds.toLongOrNull() ?: 10L) * 1000L
+                else -> 1000L
+            }.coerceAtLeast(1000L)
+            delay(waitMs)
+            if (taskRunning && !taskPaused) {
+                if (autoScroll) webView?.evaluateJavascript("window.scrollBy({top: Math.max(250, window.innerHeight * 0.75), behavior: 'smooth'});", null)
+                if (autoRefresh) webView?.reload()
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Page)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("AutoPilot Browser", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                AssistChip(onClick = {}, label = { Text(if (taskRunning && !taskPaused) "Running" else if (taskPaused) "Paused" else "Ready") })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f),
+                    singleLine = true, placeholder = { Text("Enter website URL") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { load(address) }),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Button(onClick = { load(address) }, contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.ArrowForward, "Go") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() }, enabled = webView?.canGoBack() == true) { Icon(Icons.Default.ArrowBack, "Back") }
+                IconButton(onClick = { if (webView?.canGoForward() == true) webView?.goForward() }, enabled = webView?.canGoForward() == true) { Icon(Icons.Default.ArrowForward, "Forward") }
+                IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, "Refresh") }
+                IconButton(onClick = {
+                    tabCount = (tabCount + 1).coerceAtMost(5)
+                    webView?.loadUrl("about:blank")
+                    address = "https://example.com"
+                    load(address)
+                }, enabled = tabCount < 5) { Icon(Icons.Default.AddToPhotos, "New tab") }
+                Text("Tab $tabCount / 5", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                Spacer(Modifier.weight(1f))
+                if (pageProgress in 1..99) CircularProgressIndicator(progress = { pageProgress / 100f }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = autoScroll, onClick = { autoScroll = !autoScroll }, label = { Text("Auto Scroll") })
+                FilterChip(selected = autoRefresh, onClick = { autoRefresh = !autoRefresh }, label = { Text("Auto Refresh") })
+                Pick(refreshSeconds, listOf("10", "15", "20", "30", "45", "60", "90", "120")) {
+                    refreshSeconds = it; prefs.edit().putString("refresh_seconds", it).apply()
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Scroll interval", style = MaterialTheme.typography.labelMedium)
+                Pick(scrollSeconds, listOf("5", "10", "15", "20", "30", "45", "60")) {
+                    scrollSeconds = it; prefs.edit().putString("scroll_seconds", it).apply()
+                }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = {
+                    if (!taskRunning) { taskRunning = true; taskPaused = false }
+                    else taskPaused = !taskPaused
+                }) { Icon(if (taskRunning && !taskPaused) Icons.Default.Pause else Icons.Default.PlayArrow, null); Text(if (taskRunning && !taskPaused) "Pause" else if (taskPaused) "Resume" else "Start") }
+                OutlinedButton(onClick = { taskRunning = false; taskPaused = false; autoScroll = false; autoRefresh = false }) { Text("Stop") }
+            }
+            if (pageError.isNotBlank()) Text(pageError, color = Color(0xFFB45309), style = MaterialTheme.typography.bodySmall)
+            Text(currentTitle, maxLines = 1, color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+        }
+        AndroidView(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.setSupportMultipleWindows(false)
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                            currentUrl = url; address = url; pageProgress = 5; pageError = ""
+                        }
+                        override fun onPageFinished(view: WebView, url: String) {
+                            currentUrl = url; address = url; currentTitle = view.title ?: url; pageProgress = 100
+                            prefs.edit().putString("last_url", url).apply()
+                        }
+                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                            if (request.isForMainFrame) pageError = "Page load failed: ${error.description}"
+                        }
+                    }
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView, newProgress: Int) { pageProgress = newProgress }
+                        override fun onReceivedTitle(view: WebView, title: String?) { if (!title.isNullOrBlank()) currentTitle = title }
+                    }
+                    webView = this
+                    loadUrl(savedUrl)
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                }
+            },
+            update = { webView = it }
+        )
+        Text("Links open normally in this browser. Use New Tab to create another tab (up to 5 active tabs in this first build).", modifier = Modifier.fillMaxWidth().padding(10.dp), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }
 }
 
