@@ -182,6 +182,7 @@ private fun EmptyRow(label: String) {
 private data class BrowserTab(val id: Int, val title: String, val url: String)
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun AutomationPage() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("autopilot_browser", Context.MODE_PRIVATE) }
