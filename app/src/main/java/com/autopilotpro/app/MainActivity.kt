@@ -14,6 +14,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.ComponentActivity
@@ -199,6 +200,24 @@ private fun AutomationPage() {
     var pageProgress by remember { mutableIntStateOf(0) }
     var pageError by remember { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    var flowType by remember { mutableStateOf("Full Auto Agent") }
+    var showSteps by remember { mutableStateOf(true) }
+    var addStepMenu by remember { mutableStateOf(false) }
+    var workflowRunning by remember { mutableStateOf(false) }
+    var workflowStatus by remember { mutableStateOf("Workflow ready") }
+    val workflowSteps = remember { mutableStateListOf<String>().apply { addAll(prefs.getString("workflow_steps", "Dismiss banners|Scroll 35%|Wait 3s|Smart Auto-Click safe CTA/link|Scroll 70%|Wait 4s|Extract h1, h2, main, p")!!.split("|").filter { it.isNotBlank() }) } }
+    fun saveWorkflow() { prefs.edit().putString("workflow_steps", workflowSteps.joinToString("|")).apply() }
+    fun setFlow(name: String) {
+        flowType = name; workflowSteps.clear()
+        workflowSteps.addAll(when (name) {
+            "Auto-Click Flow" -> listOf("Dismiss banners", "Scroll 35%", "Wait 4s", "Smart Auto-Click safe CTA/link", "Scroll 65%", "Wait 5s")
+            "Deep Read Flow" -> listOf("Dismiss banners", "Scroll 45%", "Wait 4s", "Extract h1, h2, main, p", "Scroll bottom", "Wait 3s")
+            "Search & Explore" -> listOf("Wait for page", "Scroll 50%", "Wait 4s", "Extract h1, h2, main, p")
+            "Monitor & Extract" -> listOf("Wait for page", "Extract h1, h2, p", "Scroll 40%", "Wait 6s")
+            else -> listOf("Dismiss banners", "Scroll 35%", "Wait 3s", "Smart Auto-Click safe CTA/link", "Scroll 70%", "Wait 4s", "Extract h1, h2, main, p")
+        }); saveWorkflow()
+    }
 
     fun normalizedUrl(raw: String): String {
         val value = raw.trim()
@@ -233,7 +252,66 @@ private fun AutomationPage() {
     }
 
     Column(Modifier.fillMaxSize().background(Page)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F2F5)), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Auto Agent Flow", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Box {
+                            OutlinedButton(onClick = { addStepMenu = true }) { Icon(Icons.Default.Add, null); Text("Add Step") }
+                            DropdownMenu(expanded = addStepMenu, onDismissRequest = { addStepMenu = false }) {
+                                listOf("Scroll 50%", "Scroll bottom", "Wait 3s", "Wait 5s", "Extract h1, h2, p", "Smart Auto-Click safe CTA/link").forEach { item ->
+                                    DropdownMenuItem(text = { Text(item) }, onClick = { workflowSteps.add(item); saveWorkflow(); addStepMenu = false })
+                                }
+                            }
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        listOf("Full Auto Agent", "Auto-Click Flow", "Deep Read Flow", "Search & Explore", "Monitor & Extract").forEach { item ->
+                            FilterChip(selected = flowType == item, onClick = { setFlow(item) }, label = { Text(item, style = MaterialTheme.typography.labelSmall) })
+                        }
+                    }
+                    Text("Scroll → Wait → Read → Safe same-site link test → Extract", style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
+                    TextButton(onClick = { showSteps = !showSteps }) { Text("Customize Steps (" + workflowSteps.size + ")  " + if (showSteps) "⌃" else "⌄") }
+                    if (showSteps) {
+                        workflowSteps.forEachIndexed { index, step ->
+                            Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text((index + 1).toString() + ".", color = Blue, fontWeight = FontWeight.Bold)
+                                Text(step, modifier = Modifier.weight(1f), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                                IconButton(onClick = { if (index > 0) { val v = workflowSteps.removeAt(index); workflowSteps.add(index - 1, v); saveWorkflow() } }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move up") }
+                                IconButton(onClick = { if (index < workflowSteps.lastIndex) { val v = workflowSteps.removeAt(index); workflowSteps.add(index + 1, v); saveWorkflow() } }, enabled = index < workflowSteps.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, "Move down") }
+                                IconButton(onClick = { workflowSteps.removeAt(index); saveWorkflow() }) { Icon(Icons.Default.Delete, "Delete", tint = Color(0xFFC23B4A)) }
+                            }
+                        }
+                    }
+                    Text(workflowStatus, color = Blue, style = MaterialTheme.typography.labelSmall)
+                    Button(onClick = {
+                        if (webView == null || workflowRunning) return@Button
+                        workflowRunning = true
+                        scope.launch {
+                            for (step in workflowSteps.toList()) {
+                                if (!workflowRunning) break
+                                workflowStatus = "Running: " + step
+                                when {
+                                    step.startsWith("Wait") -> delay((Regex("\\d+").find(step)?.value?.toLongOrNull() ?: 3L).coerceIn(1L, 30L) * 1000L)
+                                    step.startsWith("Scroll") -> {
+                                        val pct = Regex("\\d+").find(step)?.value?.toIntOrNull()
+                                        val js = if (step.contains("bottom")) "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});" else "window.scrollTo({top:document.body.scrollHeight*" + (pct ?: 50).coerceIn(0,100) + "/100,behavior:'smooth'});"
+                                        webView?.evaluateJavascript(js, null); delay(1200)
+                                    }
+                                    step.startsWith("Extract") -> webView?.evaluateJavascript("JSON.stringify({title:document.title,headings:[...document.querySelectorAll('h1,h2')].map(x=>x.innerText).slice(0,20),text:(document.querySelector('main')?.innerText||document.body.innerText).slice(0,3000)})", null)
+                                    step.contains("Auto-Click") -> webView?.evaluateJavascript("(function(){const a=[...document.querySelectorAll('a[href]')].find(x=>{const t=(x.innerText||'').trim().toLowerCase();return x.origin===location.origin&&t.length>0&&t.length<80&&!/ad|sponsor|subscribe|buy now|purchase|download/i.test(t)&&x.getClientRects().length});if(a){a.click();return 'clicked same-site link'}return 'no safe same-site link found'})()", null)
+                                    step.startsWith("Dismiss") -> webView?.evaluateJavascript("(()=>{document.querySelectorAll('[role=dialog] button[aria-label*=close i],[aria-label*=close i]').forEach(x=>x.click());return 'checked dismiss controls'})()", null)
+                                }
+                            }
+                            workflowRunning = false
+                            workflowStatus = "Workflow finished"
+                        }
+                    }, enabled = !workflowRunning && workflowSteps.isNotEmpty() && webView != null, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PlayArrow, null); Text("Run Workflow") }
+                    OutlinedButton(onClick = { workflowRunning = false; workflowStatus = "Workflow stopped" }, enabled = workflowRunning, modifier = Modifier.fillMaxWidth()) { Text("Stop Workflow") }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("AutoPilot Browser", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
                 AssistChip(onClick = {}, label = { Text(if (taskRunning && !taskPaused) "Running" else if (taskPaused) "Paused" else "Ready") })
@@ -283,9 +361,10 @@ private fun AutomationPage() {
             }
             if (pageError.isNotBlank()) Text(pageError, color = Color(0xFFB45309), style = MaterialTheme.typography.bodySmall)
             Text(currentTitle, maxLines = 1, color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+            }
         }
         AndroidView(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.weight(1.2f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
