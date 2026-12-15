@@ -197,6 +197,8 @@ private fun AutomationPage() {
     var taskRunning by remember { mutableStateOf(false) }
     var taskPaused by remember { mutableStateOf(false) }
     var tabCount by remember { mutableIntStateOf(1) }
+    val tabs = remember { mutableStateListOf(BrowserTab(1, "Tab 1", savedUrl)) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var pageProgress by remember { mutableIntStateOf(0) }
     var pageError by remember { mutableStateOf("") }
@@ -232,6 +234,7 @@ private fun AutomationPage() {
             currentUrl = target
             pageError = ""
             prefs.edit().putString("last_url", target).apply()
+            if (tabs.isNotEmpty() && selectedTab in tabs.indices) tabs[selectedTab] = tabs[selectedTab].copy(url = target)
             webView?.loadUrl(target)
             keyboard?.hide()
         }
@@ -331,15 +334,46 @@ private fun AutomationPage() {
                 IconButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() }, enabled = webView?.canGoBack() == true) { Icon(Icons.Default.ArrowBack, "Back") }
                 IconButton(onClick = { if (webView?.canGoForward() == true) webView?.goForward() }, enabled = webView?.canGoForward() == true) { Icon(Icons.Default.ArrowForward, "Forward") }
                 IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, "Refresh") }
-                IconButton(onClick = {
-                    tabCount = (tabCount + 1).coerceAtMost(5)
-                    webView?.loadUrl("about:blank")
-                    address = "https://example.com"
-                    load(address)
-                }, enabled = tabCount < 5) { Icon(Icons.Default.AddToPhotos, "New tab") }
-                Text("Tab $tabCount / 5", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                IconButton(onClick = { webView?.loadUrl(tabs.getOrNull(selectedTab)?.url ?: currentUrl) }) { Icon(Icons.Default.AddToPhotos, "Reload current tab") }
+                Text("Tab ${selectedTab + 1} / ${tabs.size}", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
                 Spacer(Modifier.weight(1f))
                 if (pageProgress in 1..99) CircularProgressIndicator(progress = { pageProgress / 100f }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            Text("Tabs: $tabCount / 50", fontWeight = FontWeight.SemiBold, color = Blue)
+            Slider(value = tabCount.toFloat(), onValueChange = { tabCount = it.toInt().coerceIn(1, 50) }, valueRange = 1f..50f, steps = 48)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = {
+                    val target = normalizedUrl(address)
+                    if (target.isNotBlank()) {
+                        tabs.clear()
+                        repeat(tabCount) { index -> tabs.add(BrowserTab(index + 1, "Tab ${index + 1}", target)) }
+                        selectedTab = 0
+                        currentUrl = target
+                        webView?.loadUrl(target)
+                        prefs.edit().putString("last_url", target).apply()
+                        pageError = "Created $tabCount tabs for the same URL. Tabs load in the shared browser view when selected."
+                    }
+                }, modifier = Modifier.weight(1f)) { Text("Open All Tabs") }
+                OutlinedButton(onClick = {
+                    if (tabs.size > 1) {
+                        tabs.removeAt(selectedTab.coerceIn(0, tabs.lastIndex))
+                        selectedTab = selectedTab.coerceAtMost(tabs.lastIndex)
+                        tabCount = tabs.size
+                        val target = tabs[selectedTab].url
+                        address = target
+                        webView?.loadUrl(target)
+                    }
+                }, enabled = tabs.size > 1) { Text("Remove Tab") }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tabs.forEachIndexed { index, tab ->
+                    FilterChip(selected = selectedTab == index, onClick = {
+                        selectedTab = index
+                        address = tab.url
+                        currentUrl = tab.url
+                        webView?.loadUrl(tab.url)
+                    }, label = { Text(tab.title) })
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = autoScroll, onClick = { autoScroll = !autoScroll }, label = { Text("Auto Scroll") })
@@ -396,7 +430,7 @@ private fun AutomationPage() {
             },
             update = { webView = it }
         )
-        Text("Links open normally in this browser. Use New Tab to create another tab (up to 5 active tabs in this first build).", modifier = Modifier.fillMaxWidth().padding(10.dp), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
+        Text("Open All Tabs creates up to 50 saved tab entries for the same URL. To protect memory, one page is rendered at a time; select a tab to load it.", modifier = Modifier.fillMaxWidth().padding(10.dp), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }
 }
 
