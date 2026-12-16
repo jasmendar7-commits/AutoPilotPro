@@ -60,8 +60,8 @@ fun AutoPilotApp() {
             containerColor = Page,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    val labels = listOf("Home", "Automations", "VPN", "Testing Lab", "Profile")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.AutoMode, Icons.Default.Shield, Icons.Default.Science, Icons.Default.Person)
+                    val labels = listOf("Home", "Automations", "VPN", "Profile")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.AutoMode, Icons.Default.Shield, Icons.Default.Person)
                     labels.forEachIndexed { i, label ->
                         NavigationBarItem(selected = page == i, onClick = { page = i }, icon = { Icon(icons[i], null) }, label = { Text(label) })
                     }
@@ -73,7 +73,6 @@ fun AutoPilotApp() {
                     0 -> HomePage { page = 1 }
                     1 -> AutomationPage()
                     2 -> VpnPage()
-                    3 -> TestingLabPage()
                     else -> ProfilePage()
                 }
             }
