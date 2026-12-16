@@ -202,6 +202,7 @@ private fun AutomationPage() {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var pageProgress by remember { mutableIntStateOf(0) }
     var pageError by remember { mutableStateOf("") }
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     var flowType by remember { mutableStateOf("Full Auto Agent") }
@@ -239,6 +240,7 @@ private fun AutomationPage() {
             keyboard?.hide()
         }
     }
+    LaunchedEffect(taskRunning, taskPaused) { while (taskRunning && !taskPaused) { delay(1000L); elapsedSeconds += 1 } }
     LaunchedEffect(taskRunning, taskPaused, autoRefresh, refreshSeconds, autoScroll, scrollSeconds, webView) {
         while (taskRunning && !taskPaused) {
             val waitMs = when {
@@ -398,6 +400,7 @@ private fun AutomationPage() {
                 OutlinedButton(onClick = { taskRunning = false; taskPaused = false; autoScroll = false; autoRefresh = false }) { Text("Stop") }
             }
             if (pageError.isNotBlank()) Text(pageError, color = Color(0xFFB45309), style = MaterialTheme.typography.bodySmall)
+            Text("Runtime: " + (elapsedSeconds / 60) + "m " + (elapsedSeconds % 60) + "s", color = Blue, style = MaterialTheme.typography.labelSmall)
             Text(currentTitle, maxLines = 1, color = Color.Gray, style = MaterialTheme.typography.labelSmall)
             }
         }
