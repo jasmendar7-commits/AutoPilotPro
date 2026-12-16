@@ -351,9 +351,24 @@ private fun AutomationPage() {
                         currentUrl = target
                         webView?.loadUrl(target)
                         prefs.edit().putString("last_url", target).apply()
-                        pageError = "Created $tabCount tabs for the same URL. Tabs load in the shared browser view when selected."
+                        pageError = "Created $tabCount tab slots. Pages load when selected to reduce memory use."
                     }
-                }, modifier = Modifier.weight(1f)) { Text("Open All Tabs") }
+                }, modifier = Modifier.weight(1f)) { Text("Create $tabCount Tabs") }
+                OutlinedButton(onClick = {
+                    if (tabs.size < 50) {
+                        val target = normalizedUrl(address).ifBlank { currentUrl }
+                        val nextId = (tabs.maxOfOrNull { it.id } ?: 0) + 1
+                        tabs.add(BrowserTab(nextId, "Tab ${tabs.size + 1}", target))
+                        selectedTab = tabs.lastIndex
+                        tabCount = tabs.size
+                        address = target
+                        currentUrl = target
+                        webView?.loadUrl(target)
+                        pageError = "New tab added. Enter any website URL for this tab."
+                    } else {
+                        pageError = "Maximum 50 tabs reached."
+                    }
+                }, enabled = tabs.size < 50) { Text("New Tab") }
                 OutlinedButton(onClick = {
                     if (tabs.size > 1) {
                         tabs.removeAt(selectedTab.coerceIn(0, tabs.lastIndex))
@@ -363,7 +378,7 @@ private fun AutomationPage() {
                         address = target
                         webView?.loadUrl(target)
                     }
-                }, enabled = tabs.size > 1) { Text("Remove Tab") }
+                }, enabled = tabs.size > 1) { Text("Close") }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 tabs.forEachIndexed { index, tab ->
