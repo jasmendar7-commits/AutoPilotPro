@@ -257,62 +257,50 @@ private fun AutomationPage() {
 
     Column(Modifier.fillMaxSize().background(Page)) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF0F2F5)), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Auto Agent Flow", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Box {
-                            OutlinedButton(onClick = { addStepMenu = true }) { Icon(Icons.Default.Add, null); Text("Add Step") }
-                            DropdownMenu(expanded = addStepMenu, onDismissRequest = { addStepMenu = false }) {
-                                listOf("Scroll 50%", "Scroll bottom", "Wait 3s", "Wait 5s", "Extract h1, h2, p", "Smart Auto-Click safe CTA/link").forEach { item ->
-                                    DropdownMenuItem(text = { Text(item) }, onClick = { workflowSteps.add(item); saveWorkflow(); addStepMenu = false })
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("New Automation", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = address, onValueChange = { address = it },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("URLs (comma-separated)") },
+                        placeholder = { Text("https://example.com") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { load(address) }),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Text("Quick Presets", fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Light", "Balanced", "Stealth Max").forEach { preset ->
+                            OutlinedButton(onClick = {
+                                when (preset) {
+                                    "Light" -> { tabCount = 1; refreshSeconds = "60"; scrollSeconds = "20" }
+                                    "Balanced" -> { tabCount = 5; refreshSeconds = "30"; scrollSeconds = "10" }
+                                    else -> { tabCount = 10; refreshSeconds = "30"; scrollSeconds = "10" }
                                 }
-                            }
+                            }) { Text(preset) }
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        listOf("Full Auto Agent", "Auto-Click Flow", "Deep Read Flow", "Search & Explore", "Monitor & Extract").forEach { item ->
-                            FilterChip(selected = flowType == item, onClick = { setFlow(item) }, label = { Text(item, style = MaterialTheme.typography.labelSmall) })
+                    Text("Mode", fontWeight = FontWeight.SemiBold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Scroll + Refresh", "Deep Reader", "Tab Switch", "Smart Browse", "Workflow", "Custom JS").forEach { mode ->
+                            FilterChip(selected = flowType == mode, onClick = { flowType = mode }, label = { Text(mode) })
                         }
                     }
-                    Text("Scroll → Wait → Read → Safe same-site link test → Extract", style = MaterialTheme.typography.bodySmall, color = Color.DarkGray)
-                    TextButton(onClick = { showSteps = !showSteps }) { Text("Customize Steps (" + workflowSteps.size + ")  " + if (showSteps) "⌃" else "⌄") }
-                    if (showSteps) {
-                        workflowSteps.forEachIndexed { index, step ->
-                            Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text((index + 1).toString() + ".", color = Blue, fontWeight = FontWeight.Bold)
-                                Text(step, modifier = Modifier.weight(1f), maxLines = 2, style = MaterialTheme.typography.bodySmall)
-                                IconButton(onClick = { if (index > 0) { val v = workflowSteps.removeAt(index); workflowSteps.add(index - 1, v); saveWorkflow() } }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move up") }
-                                IconButton(onClick = { if (index < workflowSteps.lastIndex) { val v = workflowSteps.removeAt(index); workflowSteps.add(index + 1, v); saveWorkflow() } }, enabled = index < workflowSteps.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, "Move down") }
-                                IconButton(onClick = { workflowSteps.removeAt(index); saveWorkflow() }) { Icon(Icons.Default.Delete, "Delete", tint = Color(0xFFC23B4A)) }
-                            }
+                    Text("Tabs: $tabCount", fontWeight = FontWeight.SemiBold, color = Blue)
+                    Slider(value = tabCount.toFloat(), onValueChange = { tabCount = it.toInt().coerceIn(1, 50) }, valueRange = 1f..50f, steps = 48)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Refresh (s)", fontWeight = FontWeight.Medium)
+                            Pick(refreshSeconds, listOf("10", "15", "20", "30", "45", "60", "90", "120")) { refreshSeconds = it; prefs.edit().putString("refresh_seconds", it).apply() }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Scroll (s)", fontWeight = FontWeight.Medium)
+                            Pick(scrollSeconds, listOf("5", "10", "15", "20", "30", "45", "60")) { scrollSeconds = it; prefs.edit().putString("scroll_seconds", it).apply() }
                         }
                     }
-                    Text(workflowStatus, color = Blue, style = MaterialTheme.typography.labelSmall)
-                    Button(onClick = {
-                        if (webView == null || workflowRunning) return@Button
-                        workflowRunning = true
-                        scope.launch {
-                            for (step in workflowSteps.toList()) {
-                                if (!workflowRunning) break
-                                workflowStatus = "Running: " + step
-                                when {
-                                    step.startsWith("Wait") -> delay((Regex("\\d+").find(step)?.value?.toLongOrNull() ?: 3L).coerceIn(1L, 30L) * 1000L)
-                                    step.startsWith("Scroll") -> {
-                                        val pct = Regex("\\d+").find(step)?.value?.toIntOrNull()
-                                        val js = if (step.contains("bottom")) "window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});" else "window.scrollTo({top:document.body.scrollHeight*" + (pct ?: 50).coerceIn(0,100) + "/100,behavior:'smooth'});"
-                                        webView?.evaluateJavascript(js, null); delay(1200)
-                                    }
-                                    step.startsWith("Extract") -> webView?.evaluateJavascript("JSON.stringify({title:document.title,headings:[...document.querySelectorAll('h1,h2')].map(x=>x.innerText).slice(0,20),text:(document.querySelector('main')?.innerText||document.body.innerText).slice(0,3000)})", null)
-                                    step.contains("Auto-Click") -> webView?.evaluateJavascript("(function(){const a=[...document.querySelectorAll('a[href]')].find(x=>{const t=(x.innerText||'').trim().toLowerCase();return x.origin===location.origin&&t.length>0&&t.length<80&&!/ad|sponsor|subscribe|buy now|purchase|download/i.test(t)&&x.getClientRects().length});if(a){a.click();return 'clicked same-site link'}return 'no safe same-site link found'})()", null)
-                                    step.startsWith("Dismiss") -> webView?.evaluateJavascript("(()=>{document.querySelectorAll('[role=dialog] button[aria-label*=close i],[aria-label*=close i]').forEach(x=>x.click());return 'checked dismiss controls'})()", null)
-                                }
-                            }
-                            workflowRunning = false
-                            workflowStatus = "Workflow finished"
-                        }
-                    }, enabled = !workflowRunning && workflowSteps.isNotEmpty() && webView != null, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PlayArrow, null); Text("Run Workflow") }
-                    OutlinedButton(onClick = { workflowRunning = false; workflowStatus = "Workflow stopped" }, enabled = workflowRunning, modifier = Modifier.fillMaxWidth()) { Text("Stop Workflow") }
+                    PreviewSwitch("Device Spoofing", "Disabled · no device identity changes")
+                    PreviewSwitch("VPN Tunnel", "Disabled · no VPN connection")
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -445,7 +433,6 @@ private fun AutomationPage() {
             },
             update = { webView = it }
         )
-        Text("Open All Tabs creates up to 50 saved tab entries for the same URL. To protect memory, one page is rendered at a time; select a tab to load it.", modifier = Modifier.fillMaxWidth().padding(10.dp), color = Color.Gray, style = MaterialTheme.typography.labelSmall)
     }
 }
 
