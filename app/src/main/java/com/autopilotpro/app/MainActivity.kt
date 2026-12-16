@@ -60,8 +60,8 @@ fun AutoPilotApp() {
             containerColor = Page,
             bottomBar = {
                 NavigationBar(containerColor = Color.White) {
-                    val labels = listOf("Home", "Automations", "VPN", "Profile")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.AutoMode, Icons.Default.Shield, Icons.Default.Person)
+                    val labels = listOf("Home", "Automations", "Video", "VPN", "Profile")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.AutoMode, Icons.Default.PlayCircle, Icons.Default.Shield, Icons.Default.Person)
                     labels.forEachIndexed { i, label ->
                         NavigationBarItem(selected = page == i, onClick = { page = i }, icon = { Icon(icons[i], null) }, label = { Text(label) })
                     }
@@ -72,7 +72,8 @@ fun AutoPilotApp() {
                 when (page) {
                     0 -> HomePage { page = 1 }
                     1 -> AutomationPage()
-                    2 -> VpnPage()
+                    2 -> VideoAutomationPage()
+                    3 -> VpnPage()
                     else -> ProfilePage()
                 }
             }
@@ -90,7 +91,7 @@ private fun WelcomePage(onContinue: () -> Unit) {
             }
             Text("Welcome to AutoPilot", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
             Text("Local Browser & QA Tools", color = Color.Gray)
-            listOf("Local browser tools", "Testing Lab sandbox", "Private on-device settings", "No account required").forEach {
+            listOf("Local browser tools", "20 saved video tabs", "Private on-device settings", "No account required").forEach {
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CheckCircle, null, tint = Blue)
                     Spacer(Modifier.width(14.dp))
@@ -148,7 +149,7 @@ private fun HomePage(onNew: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 Text("Preview", color = Blue)
             }
-            Text("Use the Testing Lab to run local QA sessions and inspect sandbox events.", color = Color.Gray)
+            Text("Browse websites and manage your saved video study links.", color = Color.Gray)
         }
         Text("Active tasks", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         EmptyRow("No active tasks")
@@ -469,6 +470,109 @@ private fun Pick(value: String, choices: List<String>, onPick: (String) -> Unit)
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             choices.forEach { DropdownMenuItem(text = { Text("${it}s") }, onClick = { onPick(it); expanded = false }) }
         }
+    }
+}
+
+
+@Composable
+private fun VideoAutomationPage() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("autopilot_video", Context.MODE_PRIVATE) }
+    val slots = remember {
+        mutableStateListOf<String>().apply { repeat(20) { i -> add(prefs.getString("video_$i", "") ?: "") } }
+    }
+    var selected by remember { mutableIntStateOf(0) }
+    var address by remember { mutableStateOf(slots[0]) }
+    var activeUrl by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Save a video link in any slot, then tap Open.") }
+    var videoView by remember { mutableStateOf<WebView?>(null) }
+
+    fun normalize(raw: String): String {
+        val value = raw.trim()
+        if (value.isBlank()) return ""
+        return if (value.startsWith("https://") || value.startsWith("http://")) value else "https://$value"
+    }
+    fun saveSlot() {
+        val url = normalize(address)
+        if (url.isBlank()) status = "Please enter a video URL."
+        else {
+            slots[selected] = url
+            prefs.edit().putString("video_$selected", url).apply()
+            address = url
+            status = "Saved in Video Tab ${selected + 1}."
+        }
+    }
+    fun openVideo() {
+        val url = normalize(address).ifBlank { slots[selected] }
+        if (url.isBlank()) status = "Is tab mein pehle video link save karein."
+        else {
+            address = url
+            slots[selected] = url
+            prefs.edit().putString("video_$selected", url).apply()
+            activeUrl = url
+            videoView?.loadUrl(url)
+            status = "Video page loaded. Playback controls are provided by the video website."
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Page)) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Video Automation", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink)
+            Text("20 saved study tabs · one video player at a time", color = Color.Gray)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Video Link", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Paste Rumble / coaching video URL") }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { saveSlot(); openVideo() }))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { saveSlot() }, modifier = Modifier.weight(1f)) { Text("Save Tab ${selected + 1}") }
+                        Button(onClick = { openVideo() }, modifier = Modifier.weight(1f)) { Text("Open Video") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val url = normalize(address).ifBlank { slots[selected] }
+                            if (url.isNotBlank()) { activeUrl = url; videoView?.loadUrl(url); status = "Video page reloaded. Use the website player to replay." }
+                            else status = "No video link saved in this tab."
+                        }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Replay, null); Text("Replay / Reload") }
+                        OutlinedButton(onClick = {
+                            slots[selected] = ""
+                            prefs.edit().remove("video_$selected").apply()
+                            address = ""
+                            status = "Video Tab ${selected + 1} cleared."
+                        }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Delete, null); Text("Clear Tab") }
+                    }
+                }
+            }
+            Text("Your 20 Video Tabs", fontWeight = FontWeight.Bold)
+            (0 until 20 step 2).forEach { start ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (start until start + 2).forEach { index ->
+                        val saved = slots[index].isNotBlank()
+                        OutlinedButton(onClick = {
+                            selected = index
+                            address = slots[index]
+                            status = if (saved) "Tab ${index + 1} selected." else "Tab ${index + 1} is empty. Paste a link and save."
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(containerColor = if (selected == index) Pale else Color.White)) {
+                            Text("Tab ${index + 1}${if (saved) " · Saved" else ""}", maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Text(status, color = Blue, style = MaterialTheme.typography.bodySmall)
+            Text("Note: 20 tabs are saved link slots, not 20 simultaneous video streams. Only the selected tab loads in the player. Rumble or coaching-site playback depends on that website's WebView, account, and simultaneous-session rules.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+        }
+        AndroidView(modifier = Modifier.fillMaxWidth().weight(1.15f).padding(horizontal = 8.dp, vertical = 4.dp), factory = { ctx ->
+            WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = true
+                settings.loadsImagesAutomatically = true
+                webViewClient = WebViewClient()
+                webChromeClient = WebChromeClient()
+                videoView = this
+                if (activeUrl.isNotBlank()) loadUrl(activeUrl)
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+        }, update = { videoView = it })
     }
 }
 
