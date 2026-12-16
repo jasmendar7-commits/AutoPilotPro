@@ -333,15 +333,21 @@ private fun AutomationPage() {
             Slider(value = tabCount.toFloat(), onValueChange = { tabCount = it.toInt().coerceIn(1, 50) }, valueRange = 1f..50f, steps = 48)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = {
-                    val target = normalizedUrl(address)
-                    if (target.isNotBlank()) {
+                    val targets = address.split(",").map { normalizedUrl(it) }.filter { it.isNotBlank() }
+                    if (targets.isNotEmpty()) {
                         tabs.clear()
-                        repeat(tabCount) { index -> tabs.add(BrowserTab(index + 1, "Tab ${index + 1}", target)) }
+                        repeat(tabCount) { index ->
+                            val target = targets.getOrElse(index) { targets.last() }
+                            tabs.add(BrowserTab(index + 1, "Tab ${index + 1}", target))
+                        }
                         selectedTab = 0
-                        currentUrl = target
-                        webView?.loadUrl(target)
-                        prefs.edit().putString("last_url", target).apply()
-                        pageError = "Created $tabCount tab slots. Pages load when selected to reduce memory use."
+                        address = tabs.first().url
+                        currentUrl = tabs.first().url
+                        webView?.loadUrl(tabs.first().url)
+                        prefs.edit().putString("last_url", tabs.first().url).apply()
+                        pageError = "Ready: $tabCount tabs created. Only the selected tab loads; tap a tab to open it."
+                    } else {
+                        pageError = "Please enter at least one valid website URL."
                     }
                 }, modifier = Modifier.weight(1f)) { Text("Create $tabCount Tabs") }
                 OutlinedButton(onClick = {
@@ -394,8 +400,22 @@ private fun AutomationPage() {
                 }
                 Spacer(Modifier.weight(1f))
                 Button(onClick = {
-                    if (!taskRunning) { taskRunning = true; taskPaused = false }
-                    else taskPaused = !taskPaused
+                    if (!taskRunning) {
+                        val target = tabs.getOrNull(selectedTab)?.url ?: normalizedUrl(address)
+                        if (target.isBlank()) {
+                            pageError = "Enter a valid URL and create/select a tab first."
+                        } else {
+                            address = target
+                            currentUrl = target
+                            webView?.loadUrl(target)
+                            taskRunning = true
+                            taskPaused = false
+                            pageError = "Started on selected tab only. Other tabs load when selected."
+                        }
+                    } else {
+                        taskPaused = !taskPaused
+                        pageError = if (taskPaused) "Automation paused." else "Automation resumed on selected tab."
+                    }
                 }) { Icon(if (taskRunning && !taskPaused) Icons.Default.Pause else Icons.Default.PlayArrow, null); Text(if (taskRunning && !taskPaused) "Pause" else if (taskPaused) "Resume" else "Start") }
                 OutlinedButton(onClick = { taskRunning = false; taskPaused = false; autoScroll = false; autoRefresh = false }) { Text("Stop") }
             }
